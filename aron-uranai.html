@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <title>アロン占い</title>
+  <style>
+    body {
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background: #111;
+      color: #fff;
+      text-align: center;
+      padding: 20px;
+    }
+
+    .game-container {
+      max-width: 600px;
+      margin: 0 auto;
+      border: 2px solid #555;
+      border-radius: 12px;
+      padding: 20px;
+      background: #222;
+      box-shadow: 0 0 20px rgba(0, 0, 0, 0.5);
+    }
+
+    h1 {
+      margin-top: 0;
+      font-size: 28px;
+    }
+
+    .info {
+      margin-top: 10px;
+      line-height: 1.6;
+      font-size: 14px;
+    }
+
+    .crystal-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 10px;
+      margin-top: 20px;
+    }
+
+    .crystal {
+      border: none;
+      background: transparent;
+      cursor: pointer;
+      padding: 0;
+    }
+
+    .crystal img {
+      width: 100%;
+      max-width: 100px;
+      display: block;
+      margin: 0 auto;
+      border-radius: 8px;
+    }
+
+    .reset-btn {
+      margin-top: 16px;
+      padding: 8px 16px;
+      border-radius: 8px;
+      border: none;
+      cursor: pointer;
+      font-size: 14px;
+    }
+
+    .reset-btn:hover {
+      opacity: 0.8;
+    }
+
+    .message {
+      margin-top: 10px;
+      min-height: 1.5em;
+      font-size: 14px;
+    }
+
+    .disabled {
+      opacity: 0.4;
+      pointer-events: none;
+    }
+  </style>
+</head>
+<body>
+  <div class="game-container">
+    <h1>アロン占い</h1>
+
+    <div class="info">
+      <div>ステージ: <span id="stage">1</span></div>
+      <div>残りチケット: <span id="tickets">500</span>枚</div>
+      <div>次のタップ消費: <span id="cost">1</span>枚</div>
+      <div style="margin-top:6px; font-size:12px; opacity:0.8;">
+        ※タップごとに必要チケットは 1 → 2 → 4 → 8 → 16 →（以降ずっと16枚）<br />
+        ※リセットは常に 6 枚消費・チケットは戻りません
+      </div>
+    </div>
+
+    <div class="crystal-grid" id="grid"></div>
+
+    <button id="resetBtn" class="reset-btn">
+      ステージをリセット（6枚消費）
+    </button>
+
+    <div class="message" id="message"></div>
+  </div>
+
+  <script>
+    const CRYSTAL_COUNT = 12; // 水晶の数
+    let tickets = 500;        // チケット初期枚数
+    let stage = 1;            // ステージ番号
+    let tapIndex = 0;         // 何回目のタップか（コスト計算用）
+
+    // タップコスト: 1 → 2 → 4 → 8 → 16 → それ以降はずっと16
+    const costSteps = [1, 2, 4, 8, 16];
+
+    let treasureIndex = 0;    // 当たり（水晶の何番目か）
+
+    const ticketsSpan = document.getElementById("tickets");
+    const stageSpan   = document.getElementById("stage");
+    const costSpan    = document.getElementById("cost");
+    const messageDiv  = document.getElementById("message");
+    const grid        = document.getElementById("grid");
+    const resetBtn    = document.getElementById("resetBtn");
+
+    function getCurrentCost() {
+      if (tapIndex < costSteps.length) {
+        return costSteps[tapIndex];
+      }
+      return costSteps[costSteps.length - 1]; // それ以降は16固定
+    }
+
+    function updateInfo() {
+      ticketsSpan.textContent = tickets;
+      costSpan.textContent = getCurrentCost();
+      stageSpan.textContent = stage;
+    }
+
+    function createGrid() {
+      grid.innerHTML = "";
+      for (let i = 0; i < CRYSTAL_COUNT; i++) {
+        const btn = document.createElement("button");
+        btn.className = "crystal";
+
+        const img = document.createElement("img");
+        img.src = "crystal.png"; // 水晶画像（同じフォルダに置く）
+        img.alt = "crystal";
+
+        btn.appendChild(img);
+        btn.dataset.index = i;
+        btn.addEventListener("click", onCrystalClick);
+
+        grid.appendChild(btn);
+      }
+    }
+
+    function setAllDisabled(disabled) {
+      const buttons = grid.querySelectorAll("button.crystal");
+      buttons.forEach((btn) => {
+        if (disabled) {
+          btn.classList.add("disabled");
+        } else {
+          btn.classList.remove("disabled");
+        }
+      });
+    }
+
+    function startStage() {
+      tapIndex = 0;
+      treasureIndex = Math.floor(Math.random() * CRYSTAL_COUNT);
+      messageDiv.textContent =
+        "水晶をタップして宝物「脇おにぎり」を探そう！";
+      createGrid();
+      updateInfo();
+    }
+
+    function onCrystalClick(e) {
+      const index = Number(e.currentTarget.dataset.index);
+      const cost = getCurrentCost();
+
+      if (tickets < cost) {
+        messageDiv.textContent = "チケットが足りません！";
+        return;
+      }
+
+      // チケット消費＆タップ回数カウント
+      tickets -= cost;
+      tapIndex++;
+      updateInfo();
+
+      const img = e.currentTarget.querySelector("img");
+
+      if (index === treasureIndex) {
+        // 当たり: 脇おにぎり
+        img.src = "waki-onigiri.png";
+        messageDiv.textContent =
+          "大当たり！脇おにぎり発見！次のステージへ進みます。";
+
+        setAllDisabled(true);
+
+        setTimeout(() => {
+          if (tickets <= 0) {
+            messageDiv.textContent = "チケットがなくなりました。ゲーム終了！";
+            return;
+          }
+          stage++;
+          startStage();
+        }, 1200);
+      } else {
+        // ハズレ: アロンアルファ
+        img.src = "aron-alpha.png";
+        messageDiv.textContent = "ハズレ…アロンアルファでした。";
+        e.currentTarget.classList.add("disabled");
+      }
+
+      if (tickets <= 0) {
+        messageDiv.textContent = "チケットがなくなりました。ゲーム終了！";
+        setAllDisabled(true);
+      }
+    }
+
+    resetBtn.addEventListener("click", () => {
+      const resetCost = 6;
+      if (tickets < resetCost) {
+        messageDiv.textContent =
+          "リセットするチケットが足りません。（6枚必要）";
+        return;
+      }
+      tickets -= resetCost;
+      stage++;
+      startStage();
+    });
+
+    // 最初のステージ開始
+    startStage();
+  </script>
+</body>
+</html>
